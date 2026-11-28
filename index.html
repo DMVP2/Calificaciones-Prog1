@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Programación 1 · Consulta de Notas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Oxanium:wght@300;400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg:          #05030c;
+      --blue:       #00cfff;
+      --blue-dim:   #0099cc;
+      --blue-pale:  #7fe3ff;
+      --purple:      #bf3bff;
+      --purple-dim:  #8f2bcc;
+      --purple-pale: #da8cff;
+      --red-neon:    #ff2e6e;
+      --white:       #f2efff;
+      --muted:       #6f6a99;
+      --muted-2:     #3d3766;
+      --line:        #1b1636;
+      --line-2:      #120e26;
+      --glow-b:  0 0 8px #00cfff, 0 0 22px #00cfff66;
+      --glow-p:  0 0 8px #bf3bff, 0 0 22px #bf3bff66;
+      --glow-r:  0 0 8px #ff2e6e, 0 0 22px #ff2e6e66;
+      --font-mono: 'Share Tech Mono', monospace;
+      --font-main: 'Oxanium', sans-serif;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: var(--bg); color: var(--white);
+      font-family: var(--font-main); min-height: 100vh;
+      overflow-x: hidden; cursor: none;
+    }
+    button { font: inherit; color: inherit; background: none; border: none; cursor: none; }
+
+    /* ---------- cursor ---------- */
+    .cursor {
+      position: fixed; top: 0; left: 0; width: 12px; height: 12px;
+      background: var(--blue); border-radius: 50%; pointer-events: none;
+      z-index: 9999; box-shadow: var(--glow-b);
+      transition: transform 0.1s, background 0.2s; transform: translate(-50%, -50%);
+    }
+    .cursor-ring {
+      position: fixed; top: 0; left: 0; width: 36px; height: 36px;
+      border: 1px solid var(--blue); border-radius: 50%; pointer-events: none;
+      z-index: 9998; opacity: 0.5; transform: translate(-50%, -50%);
+      transition: width 0.2s, height 0.2s, border-color 0.2s;
+    }
+    @media (hover: none) {
+      .cursor, .cursor-ring { display: none; }
+      body, button { cursor: auto; }
+    }
+
+    /* ---------- fondo ---------- */
+    body::before {
+      content: ''; position: fixed; inset: 0;
+      background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.08) 2px, rgba(0,0,0,0.08) 4px);
+      pointer-events: none; z-index: 100;
+    }
+    .grid-bg {
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(0,207,255,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,207,255,0.04) 1px, transparent 1px);
+      background-size: 48px 48px; pointer-events: none; z-index: 0;
+    }
+    .blob { position: fixed; border-radius: 50%; filter: blur(80px); opacity: 0.12; pointer-events: none; z-index: 0; animation: drift 18s ease-in-out infinite alternate; }
+    .blob-1 { width:500px; height:500px; background:var(--blue);    top:-120px; left:-120px; animation-duration:20s; }
+    .blob-2 { width:400px; height:400px; background:var(--purple);   bottom:-100px; right:-100px; animation-duration:26s; }
+    .blob-3 { width:350px; height:350px; background:var(--blue-dim); top:45%; left:55%; animation-duration:16s; }
+    @keyframes drift { 0% { transform: translate(0,0) scale(1); } 100% { transform: translate(40px,30px) scale(1.08); } }
+    main { position: relative; z-index: 2; }
+
+    /* ---------- header ---------- */
+    header { padding: 60px 24px 40px; text-align: center; }
+    .badge {
+      display: inline-block; font-family: var(--font-mono); font-size: 0.7rem;
+      color: var(--blue); border: 1px solid var(--blue); padding: 4px 14px;
+      letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 20px;
+      box-shadow: var(--glow-b); animation: pulse-border 3s ease-in-out infinite;
+    }
+    @keyframes pulse-border {
+      0%,100% { box-shadow: var(--glow-b); }
+      50%      { box-shadow: 0 0 18px #00cfff, 0 0 48px #00cfff44; }
+    }
+    h1 { font-size: clamp(1.6rem,5vw,3.6rem); font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; text-transform: uppercase; }
+    h1 .line-blue { color: var(--blue); text-shadow: var(--glow-b); animation: flicker 7s infinite; }
+    h1 .line-white { color: var(--white); }
+    h1 .line-white em { font-style: normal; color: var(--purple); text-shadow: var(--glow-p); }
+    @keyframes flicker {
+      0%, 92%, 100% { opacity: 1; }
+      93% { opacity: 0.55; } 94% { opacity: 1; } 96% { opacity: 0.7; } 97% { opacity: 1; }
+    }
+    .subtitle { margin-top: 16px; font-family: var(--font-mono); font-size: 0.85rem; color: var(--muted); letter-spacing: 0.1em; }
+    .subtitle span { color: var(--purple); text-shadow: var(--glow-p); }
+
+    .divider { display: flex; align-items: center; gap: 16px; max-width: 700px; margin: 40px auto; padding: 0 24px; }
+    .divider::before, .divider::after { content: ''; flex: 1; height: 1px; }
+    .divider::before { background: linear-gradient(90deg, transparent, var(--blue)); }
+    .divider::after  { background: linear-gradient(90deg, var(--purple), transparent); }
+    .divider-icon { width: 8px; height: 8px; background: var(--purple); transform: rotate(45deg); box-shadow: var(--glow-p); flex-shrink: 0; }
+
+    #statusBar {
+      max-width: 600px; margin: 0 auto 16px; padding: 0 24px;
+      font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.12em;
+      text-align: center; min-height: 20px;
+    }
+    #statusBar.loading { color: var(--purple); }
+    #statusBar.ready   { color: var(--blue-pale); }
+    #statusBar.error   { color: var(--red-neon); }
+
+    /* ---------- buscador ---------- */
+    .search-section { max-width: 600px; margin: 0 auto 28px; padding: 0 24px; text-align: center; }
+    .search-label { font-family: var(--font-mono); font-size: 0.75rem; color: var(--purple); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 12px; display: block; }
+    .search-wrap { position: relative; display: flex; align-items: center; }
+    .search-prompt { font-family: var(--font-mono); font-size: 1rem; color: var(--blue); padding: 0 0 0 18px; position: absolute; pointer-events: none; text-shadow: var(--glow-b); }
+    #searchInput {
+      width: 100%; background: rgba(0,207,255,0.04); border: 1px solid var(--blue);
+      border-radius: 0; color: var(--blue-pale); font-family: var(--font-mono);
+      font-size: 1.1rem; padding: 14px 14px 14px 42px; outline: none;
+      letter-spacing: 0.1em; box-shadow: inset 0 0 20px rgba(0,207,255,0.06), var(--glow-b);
+      transition: box-shadow 0.3s, background 0.3s; caret-color: var(--purple); cursor: none;
+    }
+    #searchInput:focus {
+      background: rgba(0,207,255,0.08);
+      box-shadow: inset 0 0 30px rgba(0,207,255,0.12), 0 0 20px #00cfff66, 0 0 60px #00cfff22;
+    }
+    #searchInput::placeholder { color: var(--muted-2); }
+    #searchInput:disabled { opacity: 0.4; }
+    .search-hint { margin-top: 10px; font-family: var(--font-mono); font-size: 0.68rem; color: var(--muted-2); letter-spacing: 0.1em; min-height: 16px; }
+
+    /* ---------- selector de corte ---------- */
+    #selectorWrap { max-width: 680px; margin: 0 auto 28px; padding: 0 24px; display: none; }
+    #selectorWrap.visible { display: block; animation: fadeUp 0.4s ease; }
+    .hello { font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted); letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 10px; text-align: center; }
+    .hello b { color: var(--blue); font-weight: 400; text-shadow: var(--glow-b); }
+    .selector { position: relative; max-width: 420px; margin: 0 auto; }
+    .sel-btn {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 14px 18px; border: 1px solid var(--purple);
+      background: rgba(191,59,255,0.05); font-family: var(--font-mono);
+      font-size: 1rem; letter-spacing: 0.12em; text-transform: uppercase;
+      color: var(--purple-pale); box-shadow: inset 0 0 20px rgba(191,59,255,0.06), var(--glow-p);
+      transition: background 0.25s, box-shadow 0.25s;
+    }
+    .sel-btn:hover, .sel-btn:focus-visible { background: rgba(191,59,255,0.1); outline: none; box-shadow: inset 0 0 30px rgba(191,59,255,0.12), 0 0 20px #bf3bff66, 0 0 60px #bf3bff22; }
+    .sel-btn .p { color: var(--purple); text-shadow: var(--glow-p); }
+    .sel-btn .t { flex: 1; text-align: left; }
+    .sel-btn .caret { color: var(--purple); transition: transform 0.3s; }
+    .selector.open .sel-btn .caret { transform: rotate(180deg); }
+    .sel-menu {
+      list-style: none; position: absolute; left: 0; right: 0; top: calc(100% + 6px);
+      background: rgba(7,4,16,0.97); border: 1px solid var(--line);
+      border-top: 2px solid var(--blue); z-index: 20;
+      max-height: 0; overflow: hidden; opacity: 0; visibility: hidden;
+      transition: max-height 0.35s ease, opacity 0.25s ease, visibility 0s linear 0.35s;
+      box-shadow: 0 18px 40px rgba(0,0,0,0.6);
+    }
+    .selector.open .sel-menu { max-height: 400px; opacity: 1; visibility: visible; transition: max-height 0.35s ease, opacity 0.25s ease; }
+    .sel-opt {
+      width: 100%; display: flex; align-items: center; gap: 12px;
+      padding: 13px 18px; border-bottom: 1px solid var(--line-2);
+      font-family: var(--font-mono); font-size: 0.9rem; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--blue-pale); text-align: left;
+      transition: background 0.2s, color 0.2s, padding-left 0.2s;
+      opacity: 0; transform: translateX(-8px);
+    }
+    .selector.open .sel-opt { animation: optIn 0.3s ease forwards; }
+    .selector.open li:nth-child(2) .sel-opt { animation-delay: 0.05s; }
+    .selector.open li:nth-child(3) .sel-opt { animation-delay: 0.10s; }
+    .selector.open li:nth-child(4) .sel-opt { animation-delay: 0.15s; }
+    @keyframes optIn { to { opacity: 1; transform: translateX(0); } }
+    li:last-child .sel-opt { border-bottom: none; }
+    .sel-opt:hover, .sel-opt:focus-visible { background: rgba(0,207,255,0.07); padding-left: 24px; outline: none; color: var(--blue); }
+    .sel-opt.active { color: var(--blue); text-shadow: var(--glow-b); }
+    .sel-opt .dot { width: 7px; height: 7px; transform: rotate(45deg); background: var(--blue); box-shadow: var(--glow-b); flex-shrink: 0; }
+    .sel-opt.def .dot { background: var(--purple); box-shadow: var(--glow-p); }
+    .sel-opt.def { color: var(--purple-pale); border-top: 1px solid var(--line); }
+    .sel-opt.def:hover, .sel-opt.def.active { color: var(--purple); text-shadow: var(--glow-p); background: rgba(191,59,255,0.07); }
+    .sel-opt .name { flex: 1; }
+    .sel-opt .tag { font-size: 0.65rem; color: var(--muted); letter-spacing: 0.12em; }
+    .sel-opt.off { opacity: 0.35 !important; }
+    .sel-opt.off .dot { background: var(--muted-2); box-shadow: none; }
+
+    /* ---------- tarjeta ---------- */
+    #result { max-width: 680px; margin: 0 auto 64px; padding: 0 24px; display: none; }
+    #result.visible { display: block; animation: fadeUp 0.4s ease; }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+
+    .card { border: 1px solid var(--line); background: rgba(7,4,16,0.94); overflow: hidden; position: relative; }
+    .card::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background: linear-gradient(90deg, var(--blue), var(--blue-pale), var(--purple-pale), var(--purple)); }
+    .card.def::before { background: linear-gradient(90deg, var(--purple), var(--purple-pale), var(--blue-pale), var(--blue)); }
+
+    .card-header { padding: 24px 28px 20px; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 12px; }
+    .student-name { font-size: 1.15rem; font-weight: 600; color: var(--white); letter-spacing: 0.05em; }
+    .student-id   { font-family: var(--font-mono); font-size: 0.8rem; color: var(--blue); margin-top: 4px; }
+    .corte-badge  { font-family: var(--font-mono); font-size: 0.7rem; color: var(--purple); border: 1px solid var(--purple); padding: 4px 12px; letter-spacing: 0.15em; box-shadow: var(--glow-p); text-transform: uppercase; }
+
+    .scores-grid { display: grid; border-bottom: 1px solid var(--line); }
+    .score-block { padding: 20px 22px; border-right: 1px solid var(--line); }
+    .score-block:last-child { border-right: none; }
+    .score-label  { font-family: var(--font-mono); font-size: 0.65rem; letter-spacing: 0.15em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+    .score-value  { font-size: 1.8rem; font-weight: 800; line-height: 1; }
+    .score-weight { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted-2); margin-top: 6px; }
+    .c-g .score-value { color: var(--blue);  text-shadow: var(--glow-b); }
+    .c-o .score-value { color: var(--purple); text-shadow: var(--glow-p); }
+
+    .breakdown { padding: 20px 28px; border-bottom: 1px solid var(--line); }
+    .breakdown-title { font-family: var(--font-mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.2em; text-transform: uppercase; margin-bottom: 14px; }
+    .item-row { display: flex; justify-content: space-between; align-items: center; padding: 7px 0; border-bottom: 1px solid var(--line-2); font-size: 0.88rem; }
+    .item-row:last-child { border-bottom: none; }
+    .item-name  { color: #9a94c4; }
+    .item-right { display: flex; align-items: center; }
+    .item-val   { font-family: var(--font-mono); font-size: 0.9rem; font-weight: 600; }
+    .v-g { color: var(--blue); }
+    .v-o { color: var(--purple); }
+    .v-gp { color: var(--blue-pale); }
+    .v-op { color: var(--purple-pale); }
+    .bar-wrap { width:80px; height:4px; background:var(--line-2); margin-left:16px; flex-shrink:0; }
+    .bar-fill { height:100%; width:0; transition: width 0.8s ease; }
+    .bar-g { background:var(--blue);  box-shadow:var(--glow-b); }
+    .bar-o { background:var(--purple); box-shadow:var(--glow-p); }
+
+    .finals { display: grid; }
+    .final-block { padding: 22px 16px; border-right: 1px solid var(--line); text-align: center; position: relative; }
+    .final-block:last-child { border-right: none; }
+    .final-label { font-family: var(--font-mono); font-size: 0.6rem; letter-spacing: 0.15em; color: var(--muted); text-transform: uppercase; margin-bottom: 10px; }
+    .final-big   { font-size: 2.4rem; font-weight: 800; line-height: 1; }
+    .final-sub   { font-family: var(--font-mono); font-size: 0.65rem; margin-top: 6px; opacity: 0.8; }
+    .f-gp .final-big { color: var(--blue-pale);  text-shadow: 0 0 10px #7fe3ff66, 0 0 30px #7fe3ff33; }
+    .f-g  .final-big { color: var(--blue);       text-shadow: 0 0 12px #00cfff, 0 0 44px #00cfff66; }
+    .f-o  .final-big { color: var(--purple);      text-shadow: 0 0 12px #bf3bff, 0 0 44px #bf3bff66; }
+    .f-r  .final-big { color: var(--red-neon);    text-shadow: var(--glow-r); }
+    .f-gp .final-sub, .f-g .final-sub { color: var(--blue-dim); }
+    .f-o  .final-sub { color: var(--purple-dim); }
+    .f-r  .final-sub { color: var(--red-neon); }
+    .final-block .flag { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); font-family: var(--font-mono); font-size: 0.55rem; color: var(--purple-pale); letter-spacing: 0.1em; opacity: 0.7; white-space: nowrap; }
+
+    .strip {
+      padding: 12px 28px; border-top: 1px solid var(--line);
+      display: flex; justify-content: center; align-items: center; gap: 40px;
+      font-family: var(--font-mono); font-size: 0.75rem; color: var(--muted);
+      background: rgba(0,207,255,0.025); flex-wrap: wrap; text-align: center;
+    }
+    .strip .ok  { color: var(--blue);  font-size: 0.9rem; text-shadow: var(--glow-b); }
+    .strip .bad { color: var(--purple); font-size: 0.9rem; text-shadow: var(--glow-p); }
+    .note { padding: 14px 28px 18px; font-family: var(--font-mono); font-size: 0.66rem; color: var(--muted-2); line-height: 1.6; letter-spacing: 0.04em; border-top: 1px solid var(--line-2); }
+
+    .empty, .not-found { text-align: center; padding: 40px 28px; font-family: var(--font-mono); }
+    .not-found { color: var(--red-neon); text-shadow: var(--glow-r); }
+    .empty { color: var(--purple); text-shadow: var(--glow-p); }
+    .empty small, .not-found small { display: block; margin-top: 8px; color: var(--muted-2); text-shadow: none; font-size: 0.8rem; }
+
+    footer { text-align: center; padding: 32px 24px 48px; border-top: 1px solid var(--line); font-family: var(--font-mono); font-size: 0.7rem; color: var(--muted-2); position: relative; z-index: 1; }
+    footer span { color: var(--muted); }
+
+    @media (max-width: 640px) {
+      .scores-grid { grid-template-columns: 1fr !important; }
+      .score-block { border-right: none; border-bottom: 1px solid var(--line); }
+      .score-block:last-child { border-bottom: none; }
+      .card-header, .breakdown, .strip, .note { padding-left: 20px; padding-right: 20px; }
+      .strip { font-size: 0.68rem; gap: 14px; }
+      .final-big { font-size: 2rem; }
+    }
+    @media (max-width: 420px) {
+      .finals { grid-template-columns: 1fr !important; }
+      .final-block { border-right: none; border-bottom: 1px solid var(--line); }
+      .final-block:last-child { border-bottom: none; }
+    }
+  </style>
+</head>
+<body>
+<div class="cursor" id="cursor"></div>
+<div class="cursor-ring" id="cursorRing"></div>
+<div class="grid-bg"></div>
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<main>
+  <header>
+    <div class="badge">Semestre 2026-2</div>
+    <h1>
+      <span class="line-blue">Programación 1</span><br>
+      <span class="line-white">Consulta de <em>Notas</em></span>
+    </h1>
+    <p class="subtitle">
+      Grupos <span>1M</span> y <span>1E</span> &nbsp;·&nbsp;
+      David Mauricio Valoyes Porras &nbsp;·&nbsp;
+      Universidad El Bosque
+    </p>
+  </header>
+
+  <div class="divider"><div class="divider-icon"></div></div>
+
+  <div id="statusBar" class="loading">&gt;_ cargando planillas...</div>
+
+  <section class="search-section">
+    <label class="search-label" for="searchInput">// consulta tu nota</label>
+    <div class="search-wrap">
+      <span class="search-prompt">&gt;_</span>
+      <input type="text" id="searchInput" inputmode="numeric"
+             placeholder="Ingresa tu número de documento..."
+             autocomplete="off" spellcheck="false" disabled />
+    </div>
+    <div class="search-hint" id="searchHint"></div>
+  </section>
+
+  <section id="selectorWrap">
+    <div class="hello">&gt;_ acceso concedido · <b id="helloName"></b></div>
+    <div class="selector" id="selector">
+      <button class="sel-btn" id="selBtn" aria-haspopup="listbox" aria-expanded="false">
+        <span class="p">&gt;_</span>
+        <span class="t" id="selText">Selecciona un corte</span>
+        <span class="caret">▾</span>
+      </button>
+      <ul class="sel-menu" id="selMenu" role="listbox"></ul>
+    </div>
+  </section>
+
+  <div id="result"></div>
+</main>
+
+<footer>
+  <span>Programación 1 · Semestre 2026-2 · Grupos 1M y 1E</span>
+  &nbsp;·&nbsp; Universidad El Bosque
+</footer>
+
+<script>
+/* =====================================================================
+   CONFIGURACIÓN
+   Cada corte lee su propio archivo .json generado con cifrar.html.
+   Cada fila está cifrada (AES-256-GCM) con una clave derivada del documento
+   del estudiante, así que solo se descifra la fila de quien escribe su número.
+   Columnas en base 0: A=0, B=1, C=2 ... (ID en A, nombre en C).
+   Colores: c:'g' = azul, c:'o' = morado.
+   El Corte 3 tiene dos planillas ("variants"): cada fila cifrada indica cuál
+   le corresponde al estudiante (base = Corte 3, lib = Corte 3 - Librerías).
+   ===================================================================== */
+const CORTES = [
+  {
+    key: 'c1', label: 'Corte 1', peso: 0.30, file: 'Corte_1.json',
+    sala: 13,
+    blocks: [
+      { label: 'Quices',   col: 5,  w: 'Peso × 0.20', c: 'g' },
+      { label: 'Trabajos', col: 9,  w: 'Peso × 0.30', c: 'o' },
+      { label: 'Parcial',  col: 11, w: 'Peso × 0.50', c: 'g' },
+    ],
+    items: [
+      { label: 'Quiz',     col: 4,  max: 5, c: 'g' },
+      { label: 'Taller 1', col: 6,  max: 5, c: 'o' },
+      { label: 'Taller 2', col: 7,  max: 5, c: 'o' },
+      { label: 'Taller 3', col: 8,  max: 5, c: 'o' },
+      { label: 'Parcial',  col: 10, max: 5, c: 'g' },
+    ],
+    finals: [
+      { label: '// definitiva',  col: 12, sub: 'ponderada',    d: 2, c: 'gp' },
+      { label: '// nota a sala', col: 13, sub: 'sistema SALA', d: 1, c: 'g', fallback: 12 },
+    ],
+    falta: 14,
+  },
+  {
+    key: 'c2', label: 'Corte 2', peso: 0.30, file: 'Corte_2.json',
+    sala: 13,
+    blocks: [
+      { label: 'Quices',   col: 5,  w: 'Peso × 0.20', c: 'g' },
+      { label: 'Trabajos', col: 8,  w: 'Peso × 0.30', c: 'o' },
+      { label: 'Parcial',  col: 11, w: 'Peso × 0.50', c: 'g' },
+    ],
+    items: [
+      { label: 'Quiz',                     col: 4,  max: 5, c: 'g' },
+      { label: 'Taller 4',                 col: 6,  max: 5, c: 'o' },
+      { label: 'Taller 5',                 col: 7,  max: 5, c: 'o' },
+      { label: 'Parcial · parte teórica',  col: 9,  max: 5, c: 'g' },
+      { label: 'Parcial · parte práctica', col: 10, max: 5, c: 'g' },
+    ],
+    finals: [
+      { label: '// definitiva',  col: 12, sub: 'ponderada',    d: 2, c: 'gp' },
+      { label: '// nota a sala', col: 13, sub: 'sistema SALA', d: 1, c: 'g', fallback: 12 },
+    ],
+    falta: 14,
+  },
+  {
+    key: 'c3', label: 'Corte 3', peso: 0.40, file: 'Corte_3.json',
+    variants: {
+      base: {
+        sala: 18,
+        blocks: [
+          { label: 'Quices',         col: 6,  w: 'Peso × 0.225', c: 'g' },
+          { label: 'Trabajos',       col: 13, w: 'Peso × 0.25',  c: 'o' },
+          { label: 'Parcial',        col: 15, w: 'Peso × 0.50',  c: 'g' },
+          { label: 'Sustentaciones', fn: r => n(r[16]) !== null ? n(r[16]) * 0.025 : null, w: 'Peso × 0.025', c: 'o' },
+        ],
+        items: [
+          { label: 'Quiz teórico',             col: 4,  max: 5, c: 'g' },
+          { label: 'Quiz práctico',            col: 5,  max: 5, c: 'g' },
+          { label: 'Taller 6 · código',        col: 7,  max: 5, c: 'o' },
+          { label: 'Taller 6 · sustentación',  col: 8,  max: 5, c: 'o' },
+          { label: 'Taller 6 (30% / 70%)',     col: 9,  max: 5, c: 'op' },
+          { label: 'Taller 7 · código',        col: 10, max: 5, c: 'o' },
+          { label: 'Taller 7 · sustentación',  col: 11, max: 5, c: 'o' },
+          { label: 'Taller 7 (30% / 70%)',     col: 12, max: 5, c: 'op' },
+          { label: 'Parcial',                  col: 14, max: 5, c: 'g' },
+          { label: 'Asistencia a sustentaciones de librerías', col: 16, max: 5, c: 'o' },
+        ],
+        finals: [
+          { label: '// definitiva',  col: 17, sub: 'ponderada',    d: 2, c: 'gp' },
+          { label: '// nota a sala', col: 18, sub: 'sistema SALA', d: 1, c: 'g', fallback: 17 },
+        ],
+        falta: 19,
+      },
+      lib: {
+        sala: 14,
+        tag: 'proyecto de librerías',
+        blocks: [
+          { label: 'Quices',   col: 6,  w: 'Peso × 0.20', c: 'g' },
+          { label: 'Trabajos', col: 10, w: 'Peso × 0.30', c: 'o' },
+          { label: 'Parcial',  col: 12, w: 'Peso × 0.50', c: 'g' },
+        ],
+        items: [
+          { label: 'Quiz teórico',                          col: 4,  max: 5, c: 'g' },
+          { label: 'Quiz práctico',                         col: 5,  max: 5, c: 'g' },
+          { label: 'Entrega 2',                             col: 7,  max: 5, c: 'o' },
+          { label: 'Ejercicio de programación competitiva', col: 8,  max: 5, c: 'o' },
+          { label: 'Sustentación del proyecto',             col: 9,  max: 5, c: 'o' },
+          { label: 'Parcial',                               col: 11, max: 5, c: 'g' },
+        ],
+        finals: [
+          { label: '// definitiva',  col: 13, sub: 'ponderada',    d: 2, c: 'gp' },
+          { label: '// nota a sala', col: 14, sub: 'sistema SALA', d: 1, c: 'g', fallback: 13 },
+        ],
+        falta: 15,
+      },
+    },
+  },
+];
+const DEF = { key: 'def', label: 'Definitiva', file: 'Definitiva.json', sheet: 'Definitivas', cols: { c1: 4, c2: 5, c3: 6 } };
+
+/* ===================================================================== */
+const ENC     = {};        // key -> archivo cifrado {iter, salt, rows:[{iv, ct}]}
+const STORE   = {};        // key -> Map(id -> fila descifrada) solo del estudiante actual
+const TAGS    = {};        // key -> Map(id -> planilla que le corresponde, p. ej. 'lib')
+const NAMES   = new Map(); // id  -> nombre
+let current   = null;      // id del estudiante encontrado
+let selected  = null;      // corte seleccionado
+
+const cleanId = v => String(v ?? '').replace(/\.0+$/, '').replace(/\D/g, '');
+const cleanTx = v => String(v ?? '').replace(/\xa0/g, ' ').trim();
+const esc     = s => s.replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+function n(v) {
+  if (v === null || v === undefined || v === '') return null;
+  if (typeof v === 'string' && (v.includes('#') || v.trim() === '')) return null;
+  const p = parseFloat(v);
+  return isNaN(p) ? null : p;
+}
+const fmt   = (v, d = 2) => v !== null ? v.toFixed(d) : '—';
+const sala1 = v => v === null ? null : Math.floor(v * 10 + 0.5 + 1e-9) / 10; // misma regla de la planilla
+function bar(val, max, c) {
+  const pct = val !== null ? Math.max(0, Math.min(100, (val / max) * 100)) : 0;
+  return `<div class="bar-wrap"><div class="bar-fill bar-${c[0]}" data-w="${pct}"></div></div>`;
+}
+
+/* ---------------- cifrado ---------------- */
+const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const KEYS  = new Map();
+function deriveKey(id, salt, iter) {
+  const k = `${id}|${salt}|${iter}`;
+  if (!KEYS.has(k)) KEYS.set(k, (async () => {
+    const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(id), 'PBKDF2', false, ['deriveKey']);
+    return crypto.subtle.deriveKey({ name: 'PBKDF2', salt: unb64(salt), iterations: iter, hash: 'SHA-256' },
+      base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+  })());
+  return KEYS.get(k);
+}
+async function findRow(key, id) {
+  const f = ENC[key];
+  if (!f) return null;
+  const k = await deriveKey(id, f.salt, f.iter);
+  for (const r of f.rows) {
+    try {
+      const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(r.iv) }, k, unb64(r.ct));
+      const obj = JSON.parse(new TextDecoder().decode(pt));
+      const rec = Array.isArray(obj) ? { t: null, r: obj } : obj;
+      if (cleanId(rec.r[0]) === id) return rec;
+    } catch { /* no es su fila */ }
+  }
+  return null;
+}
+
+async function loadFile(cfg) {
+  const resp = await fetch(cfg.file, { cache: 'no-store' });
+  if (!resp.ok) throw new Error(`${cfg.file} (HTTP ${resp.status})`);
+  ENC[cfg.key] = await resp.json();
+}
+
+async function init() {
+  const status = document.getElementById('statusBar');
+  const input  = document.getElementById('searchInput');
+  if (!window.crypto?.subtle) {
+    status.className = 'error';
+    status.textContent = '>_ ERROR: este navegador no permite descifrar (abre la página por https)';
+    return;
+  }
+  status.textContent = '>_ conectando con las planillas...';
+  const all = [...CORTES, DEF];
+  const res = await Promise.allSettled(all.map(loadFile));
+  res.forEach((r, i) => r.status === 'rejected' && console.warn('No se cargó', all[i].file, r.reason));
+  if (!res.some(r => r.status === 'fulfilled')) {
+    status.className = 'error';
+    status.textContent = '>_ ERROR: no se encontró ninguna planilla';
+    return;
+  }
+  const marks = all.map((c, i) => `${c.key === 'def' ? 'DEF' : 'C' + (i + 1)} ${res[i].status === 'fulfilled' ? '✓' : '·'}`).join('  ');
+  status.className = 'ready';
+  status.textContent = `>_ planillas cifradas listas · ${marks}`;
+  input.disabled = false;
+  input.focus();
+}
+
+/* ---------------- búsqueda ---------------- */
+let seq = 0, timer = null;
+const $hint = () => document.getElementById('searchHint');
+
+function hideAll() {
+  current = null; selected = null;
+  document.getElementById('selectorWrap').classList.remove('visible');
+  toggleMenu(false);
+  const out = document.getElementById('result');
+  out.classList.remove('visible'); out.innerHTML = '';
+}
+
+document.getElementById('searchInput').addEventListener('input', function () {
+  const q = this.value.replace(/\D/g, '');
+  clearTimeout(timer); seq++;
+  if (q === current) return;
+  hideAll();
+  if (q.length < 6) { $hint().textContent = q.length ? '>_ sigue escribiendo...' : ''; return; }
+  $hint().textContent = '>_ descifrando...';
+  timer = setTimeout(() => lookup(q), 450);
+});
+
+async function lookup(q) {
+  const my = seq;
+  const keys = [...CORTES.map(c => c.key), 'def'];
+  const rows = await Promise.all(keys.map(k => findRow(k, q)));
+  if (my !== seq) return;                       // el estudiante siguió escribiendo
+  $hint().textContent = '';
+  const out = document.getElementById('result');
+
+  if (rows.every(r => !r)) {
+    out.innerHTML = `<div class="card"><div class="not-found">&gt;_ DOCUMENTO NO ENCONTRADO
+      <small>Verifica tu número completo, sin puntos ni espacios</small></div></div>`;
+    out.classList.add('visible');
+    return;
+  }
+  keys.forEach((k, i) => {
+    STORE[k] = new Map(rows[i] ? [[q, rows[i].r]] : []);
+    TAGS[k]  = new Map(rows[i] ? [[q, rows[i].t]] : []);
+  });
+  NAMES.clear();
+  NAMES.set(q, cleanTx(rows.find(x => x && x.r[2])?.r[2] || ''));
+  current = q;
+
+  document.getElementById('helloName').textContent = NAMES.get(q);
+  buildMenu();
+  document.getElementById('selText').textContent = 'Selecciona un corte';
+  const wrap = document.getElementById('selectorWrap');
+  wrap.classList.remove('visible'); void wrap.offsetWidth; wrap.classList.add('visible');
+  setTimeout(() => toggleMenu(true), 250);
+}
+
+/* ---------------- menú desplegable ---------------- */
+function buildMenu() {
+  const menu = document.getElementById('selMenu');
+  const opts = [...CORTES.map(c => ({ key: c.key, label: c.label, tag: Math.round(c.peso * 100) + '%' })),
+                { key: 'def', label: 'Definitiva', tag: 'semestre' }];
+  menu.innerHTML = opts.map(o => {
+    const has = o.key === 'def'
+      ? (STORE.def?.has(current) || CORTES.some(c => STORE[c.key]?.has(current)))
+      : STORE[o.key]?.has(current);
+    return `<li role="none"><button class="sel-opt ${o.key === 'def' ? 'def' : ''} ${has ? '' : 'off'}" role="option" data-key="${o.key}">
+      <span class="dot"></span><span class="name">${o.label}</span><span class="tag">${has ? o.tag : 'pendiente'}</span></button></li>`;
+  }).join('');
+}
+function toggleMenu(force) {
+  const sel  = document.getElementById('selector');
+  const open = force ?? !sel.classList.contains('open');
+  sel.classList.toggle('open', open);
+  document.getElementById('selBtn').setAttribute('aria-expanded', open);
+}
+document.getElementById('selBtn').addEventListener('click', () => toggleMenu());
+document.getElementById('selMenu').addEventListener('click', e => {
+  const b = e.target.closest('.sel-opt'); if (!b) return;
+  selected = b.dataset.key;
+  document.querySelectorAll('.sel-opt').forEach(x => x.classList.toggle('active', x === b));
+  document.getElementById('selText').textContent = b.querySelector('.name').textContent;
+  toggleMenu(false);
+  show();
+});
+document.addEventListener('click', e => { if (!e.target.closest('#selector')) toggleMenu(false); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') toggleMenu(false); });
+
+/* ---------------- render ---------------- */
+function show() {
+  const out = document.getElementById('result');
+  out.innerHTML = selected === 'def' ? renderDef(current) : renderCorte(CORTES.find(c => c.key === selected), current);
+  out.classList.remove('visible'); void out.offsetWidth; out.classList.add('visible');
+  setTimeout(() => out.querySelectorAll('.bar-fill').forEach(b => b.style.width = b.dataset.w + '%'), 60);
+}
+
+function header(id, badge) {
+  return `<div class="card-header">
+      <div><div class="student-name">${esc(NAMES.get(id) || '')}</div><div class="student-id">ID: ${id}</div></div>
+      <div class="corte-badge">${badge}</div></div>`;
+}
+function strip(v) {
+  if (v === 'ok') return `<div class="strip"><span>Para aprobar: <span class="ok">No aplica ✓</span></span></div>`;
+  if (v === null) return '';
+  return `<div class="strip"><span>Para aprobar te faltan: <span class="bad">${fmt(v)}</span></span></div>`;
+}
+function faltaOf(raw) {
+  if (typeof raw === 'string' && raw.toLowerCase().includes('aplica')) return 'ok';
+  return n(raw);
+}
+
+function resolve(cfg, id) {
+  if (!cfg.variants) return cfg;
+  const t = TAGS[cfg.key]?.get(id);
+  return { ...cfg, ...(cfg.variants[t] || cfg.variants.base) };
+}
+
+function renderCorte(cfg0, id) {
+  const cfg = resolve(cfg0, id);
+  const row = STORE[cfg.key]?.get(id);
+  if (!row) return `<div class="card">${header(id, cfg.label)}<div class="empty">&gt;_ ${cfg.label.toUpperCase()} AÚN NO PUBLICADO
+      <small>Las notas de este corte se mostrarán cuando estén cargadas</small></div></div>`;
+  const v = col => n(row[col]);
+
+  const blocks = cfg.blocks.map(b => `
+      <div class="score-block c-${b.c}">
+        <div class="score-label">${b.label}</div>
+        <div class="score-value">${fmt(b.fn ? b.fn(row) : v(b.col))}</div>
+        <div class="score-weight">${b.w}</div>
+      </div>`).join('');
+
+  const items = cfg.items.map(it => {
+    const val = v(it.col);
+    const txt = it.int ? (val !== null ? String(Math.round(val)) : '—') : fmt(val);
+    return `<div class="item-row"><span class="item-name">${it.label}</span>
+        <div class="item-right"><span class="item-val v-${it.c}">${txt}</span>${it.max && val !== null ? bar(val, it.max, it.c) : ''}</div></div>`;
+  }).join('');
+
+  const finals = cfg.finals.map(f => {
+    let val = v(f.col);
+    if (val === null && f.fallback !== undefined) val = sala1(v(f.fallback));   // celda de sala dañada → misma regla
+    return `
+      <div class="final-block f-${f.c}">
+        ${f.flag ? `<span class="flag">${f.flag}</span>` : ''}
+        <div class="final-label">${f.label}</div>
+        <div class="final-big">${fmt(val, f.d)}</div>
+        <div class="final-sub">${f.sub}</div>
+      </div>`;
+  }).join('');
+
+  return `<div class="card">
+    ${header(id, `${cfg.label} · ${Math.round(cfg.peso * 100)}%`)}
+    <div class="scores-grid" style="grid-template-columns:repeat(${cfg.blocks.length},1fr)">${blocks}</div>
+    <div class="breakdown"><div class="breakdown-title">// desglose de ítems${cfg.tag ? ' · ' + cfg.tag : ''}</div>${items}</div>
+    <div class="finals" style="grid-template-columns:repeat(${cfg.finals.length},1fr)">${finals}</div>
+    ${strip(faltaOf(row[cfg.falta]))}
+  </div>`;
+}
+
+function renderDef(id) {
+  const drow = STORE.def?.get(id);
+  // nota de cada corte: primero la hoja Definitivas, si falta, la nota a sala del corte
+  const notas = CORTES.map(c => {
+    let val = drow ? n(drow[DEF.cols[c.key]]) : null;
+    if (val === null) { const rc = resolve(c, id); const r = STORE[c.key]?.get(id); val = r ? n(r[rc.sala]) : null; }
+    return { ...c, val };
+  });
+  const have = notas.filter(x => x.val !== null);
+  const acum = have.reduce((s, x) => s + x.val * x.peso, 0);
+  const pesoListo = have.reduce((s, x) => s + x.peso, 0);
+  const completa = have.length === CORTES.length;
+
+  const blocks = notas.map((x, i) => `
+      <div class="score-block c-${i === 2 ? 'o' : 'g'}">
+        <div class="score-label">${x.label}</div>
+        <div class="score-value">${fmt(x.val, 1)}</div>
+        <div class="score-weight">${Math.round(x.peso * 100)}% → aporta ${x.val !== null ? (x.val * x.peso).toFixed(2) : '—'}</div>
+      </div>`).join('');
+
+  const items = notas.map((x, i) => `
+      <div class="item-row"><span class="item-name">${x.label} × ${x.peso.toFixed(2)}</span>
+        <div class="item-right"><span class="item-val v-${i === 2 ? 'o' : 'g'}">${x.val !== null ? (x.val * x.peso).toFixed(2) : '—'}</span>
+        ${x.val !== null ? bar(x.val * x.peso, x.peso * 5, i === 2 ? 'o' : 'g') : ''}</div></div>`).join('');
+
+  const def  = completa ? acum : null;
+  const sala = sala1(def);
+  const aprobado = sala !== null && sala >= 3;
+
+  let estado, stripHtml;
+  if (completa) {
+    estado = `<div class="final-block ${aprobado ? 'f-g' : 'f-r'}"><div class="final-label">// estado</div>
+        <div class="final-big">${aprobado ? '✓' : '✗'}</div><div class="final-sub">${aprobado ? 'aprobado' : 'no aprobado'}</div></div>`;
+    stripHtml = strip(def >= 3 ? 'ok' : 3 - def);
+  } else {
+    const faltan = notas.filter(x => x.val === null);
+    const need = (3 - acum) / (1 - pesoListo);
+    estado = `<div class="final-block f-o"><div class="final-label">// acumulado</div>
+        <div class="final-big">${acum.toFixed(2)}</div><div class="final-sub">de ${Math.round(pesoListo * 100)}% evaluado</div></div>`;
+    stripHtml = `<div class="strip"><span>Para aprobar necesitas en ${faltan.map(x => x.label).join(' y ')}:
+        <span class="${need <= 0 ? 'ok' : 'bad'}">${need <= 0 ? 'ya aseguraste el 3.0 ✓' : need > 5 ? 'más de 5.0' : need.toFixed(2)}</span></span></div>`;
+  }
+
+  return `<div class="card def">
+    ${header(id, 'Definitiva semestre')}
+    <div class="scores-grid" style="grid-template-columns:repeat(3,1fr)">${blocks}</div>
+    <div class="breakdown"><div class="breakdown-title">// cálculo · 30% + 30% + 40%</div>${items}</div>
+    <div class="finals" style="grid-template-columns:repeat(3,1fr)">
+      <div class="final-block f-gp"><div class="final-label">// definitiva</div>
+        <div class="final-big">${fmt(def)}</div><div class="final-sub">ponderada</div></div>
+      <div class="final-block f-g"><div class="final-label">// nota a sala</div>
+        <div class="final-big">${fmt(sala, 1)}</div><div class="final-sub">sistema SALA</div></div>
+      ${estado}
+    </div>
+    ${stripHtml}
+    <div class="note">* La definitiva no es absoluta: la aproximación de SALA puede implicar una décima más o una décima menos; esto depende de la configuración del sistema de la universidad.</div>
+  </div>`;
+}
+
+/* ---------------- cursor ---------------- */
+const cursor = document.getElementById('cursor');
+const ring   = document.getElementById('cursorRing');
+let mx = 0, my = 0, rx = 0, ry = 0;
+document.addEventListener('mousemove', e => {
+  mx = e.clientX; my = e.clientY;
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+});
+(function animRing() {
+  rx += (mx - rx) * 0.12; ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  requestAnimationFrame(animRing);
+})();
+let hovering = false;
+document.addEventListener('mouseover', e => {
+  const on = !!e.target.closest('a,button,input');
+  if (on === hovering) return;
+  hovering = on;
+  const orange = on && e.target.closest('.sel-btn,.sel-opt.def');
+  const col = on ? (orange ? 'var(--purple)' : 'var(--blue-pale)') : 'var(--blue)';
+  cursor.style.transform = `translate(-50%,-50%) scale(${on ? 2 : 1})`;
+  ring.style.width = ring.style.height = on ? '56px' : '36px';
+  ring.style.borderColor = col; cursor.style.background = col;
+});
+
+init();
+</script>
+</body>
+</html>
